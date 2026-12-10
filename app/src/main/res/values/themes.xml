@@ -1,8 +1,10 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
-    <style name="Base.Theme.MeteoRush" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your light theme here. -->
-        <!-- <item name="colorPrimary">@color/my_light_primary</item> -->
+    <style name="Base.Theme.MeteoRush" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/neon_cyan</item>
+        <item name="colorSecondary">@color/neon_gold</item>
+        <item name="android:windowBackground">@color/space_bg</item>
+        <item name="android:statusBarColor">@color/space_bg</item>
+        <item name="android:navigationBarColor">@color/space_bg</item>
     </style>
 
     <style name="Theme.MeteoRush" parent="Base.Theme.MeteoRush" />

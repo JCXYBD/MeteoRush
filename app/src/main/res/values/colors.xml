@@ -1,5 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="space_bg">#070B16</color>
+    <color name="space_surface">#10182C</color>
+    <color name="space_card">#17233E</color>
+    <color name="space_card_selected">#1F355C</color>
+    <color name="neon_cyan">#48C9B0</color>
+    <color name="neon_blue">#38BDF8</color>
+    <color name="neon_gold">#FFD54F</color>
+    <color name="neon_orange">#FF9800</color>
+    <color name="neon_red">#FF5252</color>
+    <color name="text_primary">#F1F5F9</color>
+    <color name="text_secondary">#94A3B8</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 </resources>
