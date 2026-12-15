@@ -20,9 +20,10 @@ class IgnitionResolver {
 
     fun nextStackId(): Long = nextStackId++
 
-    fun computeRevertDuration(planet: PlanetConfig, elapsedSec: Float): Float {
+    fun computeRevertDuration(planet: PlanetConfig, elapsedSec: Float, difficulty: Int = 2): Float {
         val decayed = planet.baseRevertSec * (1f - planet.revertDecayRate * (elapsedSec / 300f))
-        return decayed.coerceAtLeast(planet.minRevertSec)
+        val base = decayed.coerceAtLeast(planet.minRevertSec)
+        return if (difficulty <= 1) base * 1.25f else base
     }
 
     fun computeEffectiveMass(blocks: Collection<MeteoBlock>, burntWeightRatio: Float): Float {
@@ -150,7 +151,7 @@ class IgnitionResolver {
     ): FloatingStack? {
         val planet = state.planet
         val effectiveMode = resolveEffectivePhysicsMode(planet, state.elapsedSec)
-        val revertDuration = computeRevertDuration(planet, state.elapsedSec)
+        val revertDuration = computeRevertDuration(planet, state.elapsedSec, state.config.difficulty)
 
         val minRowByCol = mutableMapOf<Int, Int>()
         val maxRowByCol = mutableMapOf<Int, Int>()
@@ -338,7 +339,7 @@ class IgnitionResolver {
         val stack = state.activeStacks.firstOrNull { it.stackId == stackId } ?: return null
         val planet = state.planet
         val effectiveMode = resolveEffectivePhysicsMode(planet, state.elapsedSec)
-        val revertDuration = computeRevertDuration(planet, state.elapsedSec)
+        val revertDuration = computeRevertDuration(planet, state.elapsedSec, state.config.difficulty)
 
         val minRelRowByCol = mutableMapOf<Int, Int>()
         for (block in match.blocks) {

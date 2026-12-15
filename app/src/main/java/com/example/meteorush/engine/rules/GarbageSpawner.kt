@@ -144,9 +144,9 @@ class GarbageSpawner(
         private const val INITIAL_GARBAGE_SPEED_RATIO = 0.35f
 
         private val PROFILES = mapOf(
-            2 to GarbageProfile(18f, 24f, 3, 5, 2.5f),
-            3 to GarbageProfile(12f, 17f, 6, 10, 2.0f),
-            4 to GarbageProfile(8f, 12f, 10, 16, 1.5f),
+            2 to GarbageProfile(22f, 30f, 2, 4, 3.0f),
+            3 to GarbageProfile(14f, 20f, 5, 8, 2.2f),
+            4 to GarbageProfile(9f, 13f, 9, 14, 1.6f),
             5 to GarbageProfile(5f, 9f, 15, 24, 1.2f)
         )
 

@@ -14,7 +14,8 @@ data class BlockRenderItem(
     val col: Int,
     val y: Float,
     val state: BlockState,
-    val revertProgress: Float
+    val revertProgress: Float,
+    val vy: Float = 0f
 )
 
 data class StackRenderInfo(

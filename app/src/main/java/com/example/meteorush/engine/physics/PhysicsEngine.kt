@@ -33,8 +33,9 @@ class PhysicsEngine(
             .coerceIn(MIN_STACK_FALL_SPEED, MAX_STACK_FALL_SPEED)
     }
 
-    fun resolveMaxFallSpeed(planet: PlanetConfig, isTimeAccelPressed: Boolean): Float {
-        val baseFallSpeed = resolveBaseStackFallSpeed(planet)
+    fun resolveMaxFallSpeed(planet: PlanetConfig, isTimeAccelPressed: Boolean, difficulty: Int = 2): Float {
+        val difficultyScale = if (difficulty <= 1) LV1_STACK_FALL_MULT else 1.0f
+        val baseFallSpeed = resolveBaseStackFallSpeed(planet) * difficultyScale
         return when (planet.timeAccelBehavior) {
             TimeAccelBehavior.NORMAL -> baseFallSpeed
             TimeAccelBehavior.SLOW_STACK_FALL -> {
@@ -113,7 +114,7 @@ class PhysicsEngine(
         val stackIterator = state.activeStacks.iterator()
         while (stackIterator.hasNext()) {
             val stack = stackIterator.next()
-            val deltaY = computeStackDeltaY(stack, planet, effectiveMode, dt, isTimeAccelPressed)
+            val deltaY = computeStackDeltaY(stack, planet, effectiveMode, dt, isTimeAccelPressed, state.config.difficulty)
             applyDeltaYToStack(stack, deltaY)
 
             // Remove blocks that escaped the atmosphere (y >= 12.0f)
@@ -183,9 +184,10 @@ class PhysicsEngine(
         planet: PlanetConfig,
         effectiveMode: PhysicsMode,
         dt: Float,
-        isTimeAccelPressed: Boolean
+        isTimeAccelPressed: Boolean,
+        difficulty: Int = 2
     ): Float {
-        val maxFall = resolveMaxFallSpeed(planet, isTimeAccelPressed)
+        val maxFall = resolveMaxFallSpeed(planet, isTimeAccelPressed, difficulty)
         return when (effectiveMode) {
             PhysicsMode.INSTANT_CLEAR -> {
                 stack.isRising = stack.vy > 0f
@@ -400,6 +402,7 @@ class PhysicsEngine(
         const val STACK_FALL_FLUCTUATION_RANGE = 0.55f
         const val MIN_STACK_FALL_SPEED = 0.45f
         const val MAX_STACK_FALL_SPEED = 1.95f
+        const val LV1_STACK_FALL_MULT = 0.72f
 
         // 重力环境速度曲线参数（平滑顶点滞空、阻力渐近下落、自然加减速）
         const val MIN_CURVE_GRAVITY = 1.5f
@@ -409,7 +412,7 @@ class PhysicsEngine(
         const val VELOCITY_BRAKE_RATE = 10.0f
 
         // 正常下落方块重力加速曲线参数
-        const val FALLING_GRAVITY_SCALE = 1.15f
+        const val FALLING_GRAVITY_SCALE = 1.45f
         const val FALLING_MIN_DRAG_FACTOR = 0.12f
         const val FALLING_BRAKE_RATE = 14.0f
         const val TIME_ACCEL_GRAVITY_BOOST = 2.5f

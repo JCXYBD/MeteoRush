@@ -66,7 +66,11 @@ class GameEngine(
         garbageSpawner.reset()
         stageLaunchedCount = 0
         if (populateInitialBoard) {
-            spawner.populateInitialBoard(state)
+            if (state.config.difficulty <= 1) {
+                spawner.populateInitialBoard(state, minRows = 2, maxRows = 3)
+            } else {
+                spawner.populateInitialBoard(state)
+            }
             hadBlocksOnBoard = true
         }
         state.phase = GamePhase.PLAYING
@@ -372,7 +376,8 @@ class GameEngine(
             col = block.col,
             y = block.y,
             state = block.state,
-            revertProgress = progress
+            revertProgress = progress,
+            vy = block.vy
         )
     }
 }

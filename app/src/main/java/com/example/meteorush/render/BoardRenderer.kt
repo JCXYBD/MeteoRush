@@ -98,7 +98,27 @@ class BoardRenderer(
     }
     private val thrusterGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = Color.argb(150, 255, 167, 38)
+        color = Color.argb(185, 255, 87, 34)
+    }
+    private val thrusterMidPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.argb(225, 255, 193, 7)
+    }
+    private val thrusterCorePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.argb(245, 255, 249, 196)
+    }
+    private val meteorGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.argb(115, 255, 112, 67)
+    }
+    private val meteorTailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.argb(190, 255, 152, 0)
+    }
+    private val meteorCoreTailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.argb(230, 255, 245, 157)
     }
     private val overlayBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
@@ -115,6 +135,8 @@ class BoardRenderer(
     private val rect = RectF()
     private val highlightRect = RectF()
     private val symbolPath = Path()
+    private val thrusterPath = Path()
+    private val meteorTailPath = Path()
 
     // Cached planet gradient
     private var cachedPlanetId: String? = null
@@ -150,8 +172,8 @@ class BoardRenderer(
         drawColumnDangers(canvas, snapshot, viewport)
         drawGarbageWarnings(canvas, snapshot, viewport)
 
-        // 5. Rising stack thruster glow & exhaust particles
-        drawStackThrusters(canvas, snapshot.stacks, viewport)
+        // 5. Rising & descending stack rocket thruster glow & exhaust particles
+        drawStackThrusters(canvas, snapshot.stacks, viewport, snapshot.elapsedSec)
 
         // 6. Blocks (draw non-dragged blocks first, then dragged block on top)
         var draggedItem: BlockRenderItem? = null
@@ -250,17 +272,57 @@ class BoardRenderer(
         }
     }
 
-    private fun drawStackThrusters(canvas: Canvas, stacks: List<StackRenderInfo>, vp: BoardViewport) {
+    private fun drawStackThrusters(canvas: Canvas, stacks: List<StackRenderInfo>, vp: BoardViewport, elapsedSec: Float) {
         for (stack in stacks) {
-            if (!stack.isRising || stack.vy <= 0.5f) continue
+            if (stack.ignitionCount < 1) continue
             val left = vp.colToLeftPx(stack.minCol)
             val right = vp.colToLeftPx(stack.maxCol) + vp.cellSizePx
-            val bottomY = vp.logicalYToPx(stack.baseY)
-            val flameH = (vp.cellSizePx * (0.35f + stack.ignitionCount * 0.14f)).coerceAtMost(vp.cellSizePx * 1.2f)
-            rect.set(left + 4f, bottomY, right - 4f, bottomY + flameH)
-            canvas.drawRoundRect(rect, 8f, 8f, thrusterGlowPaint)
+            val width = (right - left).coerceAtLeast(vp.cellSizePx)
             val centerX = (left + right) * 0.5f
-            particleSystem.spawnThrusterExhaust(centerX, bottomY + 4f, stack.ignitionCount.toFloat())
+            val bottomY = vp.logicalYToPx(stack.baseY)
+            val isRising = stack.isRising && stack.vy > 0f
+            val flicker = 0.88f + 0.12f * sin(elapsedSec * 42f + stack.stackId)
+            val baseFlameH = if (isRising) {
+                (vp.cellSizePx * (0.78f + stack.ignitionCount * 0.22f)).coerceAtMost(vp.cellSizePx * 1.9f)
+            } else {
+                (vp.cellSizePx * (0.50f + stack.ignitionCount * 0.14f)).coerceAtMost(vp.cellSizePx * 1.25f)
+            }
+            val flameH = baseFlameH * flicker
+            val inset = (width * 0.08f).coerceAtMost(8f)
+
+            // Outer rocket exhaust cone
+            thrusterPath.reset()
+            thrusterPath.moveTo(left + inset, bottomY)
+            thrusterPath.lineTo(right - inset, bottomY)
+            thrusterPath.lineTo(centerX + width * 0.14f, bottomY + flameH * 0.62f)
+            thrusterPath.lineTo(centerX, bottomY + flameH)
+            thrusterPath.lineTo(centerX - width * 0.14f, bottomY + flameH * 0.62f)
+            thrusterPath.close()
+            canvas.drawPath(thrusterPath, thrusterGlowPaint)
+
+            // Mid golden-amber jet
+            thrusterPath.reset()
+            thrusterPath.moveTo(left + width * 0.20f, bottomY)
+            thrusterPath.lineTo(right - width * 0.20f, bottomY)
+            thrusterPath.lineTo(centerX, bottomY + flameH * 0.78f)
+            thrusterPath.close()
+            canvas.drawPath(thrusterPath, thrusterMidPaint)
+
+            // White-hot inner rocket core
+            thrusterPath.reset()
+            thrusterPath.moveTo(centerX - width * 0.18f, bottomY)
+            thrusterPath.lineTo(centerX + width * 0.18f, bottomY)
+            thrusterPath.lineTo(centerX, bottomY + flameH * 0.46f)
+            thrusterPath.close()
+            canvas.drawPath(thrusterPath, thrusterCorePaint)
+
+            particleSystem.spawnThrusterExhaust(
+                xPx = centerX,
+                yPx = bottomY + 4f,
+                intensity = stack.ignitionCount.toFloat(),
+                spreadPx = width * 0.65f,
+                isRising = isRising
+            )
         }
     }
 
@@ -279,13 +341,13 @@ class BoardRenderer(
 
         rect.set(baseLeft + inset, baseTop + inset, baseLeft + size - inset, baseTop + size - inset)
 
+        if (block.state == BlockState.FALLING) {
+            drawFallingMeteorEffect(canvas, rect, size, corner, block.vy, elapsedSec)
+        }
+
         val fillColor = colorForType(block.type)
         blockFillPaint.color = fillColor
-        if (block.state == BlockState.FALLING) {
-            blockFillPaint.alpha = 215
-        } else {
-            blockFillPaint.alpha = 255
-        }
+        blockFillPaint.alpha = 255
         canvas.drawRoundRect(rect, corner, corner, blockFillPaint)
 
         // Top bevel highlight
@@ -313,6 +375,47 @@ class BoardRenderer(
         if (isDragged) {
             canvas.drawRoundRect(rect, corner, corner, dragGlowPaint)
         }
+    }
+
+    private fun drawFallingMeteorEffect(
+        canvas: Canvas,
+        blockRect: RectF,
+        cellSize: Float,
+        corner: Float,
+        vy: Float,
+        elapsedSec: Float
+    ) {
+        val speedNorm = (kotlin.math.abs(vy) / 5.5f).coerceIn(0.65f, 2.0f)
+        val sway = sin(elapsedSec * 28f + blockRect.left * 0.1f) * cellSize * 0.08f
+        val tailHeight = cellSize * (0.65f + 0.35f * speedNorm)
+        val cx = blockRect.centerX()
+
+        // Outer atmospheric entry halo
+        highlightRect.set(
+            blockRect.left - cellSize * 0.08f,
+            blockRect.top - cellSize * 0.08f,
+            blockRect.right + cellSize * 0.08f,
+            blockRect.bottom + cellSize * 0.08f
+        )
+        canvas.drawRoundRect(highlightRect, corner * 1.25f, corner * 1.25f, meteorGlowPaint)
+
+        // Upward meteor flame tail
+        meteorTailPath.reset()
+        meteorTailPath.moveTo(blockRect.left + cellSize * 0.10f, blockRect.top + corner)
+        meteorTailPath.lineTo(cx + sway, blockRect.top - tailHeight)
+        meteorTailPath.lineTo(blockRect.right - cellSize * 0.10f, blockRect.top + corner)
+        meteorTailPath.close()
+        canvas.drawPath(meteorTailPath, meteorTailPaint)
+
+        // Bright inner streak
+        meteorTailPath.reset()
+        meteorTailPath.moveTo(cx - cellSize * 0.18f, blockRect.top + corner * 0.6f)
+        meteorTailPath.lineTo(cx + sway * 0.5f, blockRect.top - tailHeight * 0.58f)
+        meteorTailPath.lineTo(cx + cellSize * 0.18f, blockRect.top + corner * 0.6f)
+        meteorTailPath.close()
+        canvas.drawPath(meteorTailPath, meteorCoreTailPaint)
+
+        particleSystem.spawnMeteorTrail(cx, blockRect.top + cellSize * 0.12f, cellSize, speedNorm)
     }
 
     private fun drawBurntPattern(

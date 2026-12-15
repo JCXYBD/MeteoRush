@@ -117,13 +117,19 @@ class BlockSpawner(
     }
 
     fun spawnRegularMeteosIfNeeded(state: BoardState, effectiveDt: Float): List<MeteoBlock> {
+        // 逐块依次下落：场上仍有常规下落方块未落地时，不生成下一个常规方块
+        if (state.fallingBlocks.any { !it.isGarbageOrigin }) {
+            spawnAccumulatorSec = 0f
+            return emptyList()
+        }
+
         val spawned = mutableListOf<MeteoBlock>()
         spawnAccumulatorSec += effectiveDt
         val interval = currentSpawnIntervalSec(state.config.difficulty, state.elapsedSec)
         val fallSpeed = currentFallSpeed(state.config.difficulty, state.elapsedSec)
 
-        while (spawnAccumulatorSec >= interval) {
-            spawnAccumulatorSec -= interval
+        if (spawnAccumulatorSec >= interval) {
+            spawnAccumulatorSec = 0f
             val col = pickSpawnColumn(state)
             val block = MeteoBlock(
                 uid = nextBlockUid(),
@@ -152,16 +158,16 @@ class BlockSpawner(
     }
 
     companion object {
-        const val MIN_SPAWN_INTERVAL_SEC = 0.12f
-        const val MAX_FALL_SPEED_CELLS_PER_SEC = 14.0f
+        const val MIN_SPAWN_INTERVAL_SEC = 0.02f
+        const val MAX_FALL_SPEED_CELLS_PER_SEC = 16.0f
         const val INITIAL_FALL_SPEED_RATIO = 0.25f
 
         private val CURVES = mapOf(
-            1 to DifficultyCurve(1.10f, 2.8f, 0.08f, 0.06f, 3.5f),
-            2 to DifficultyCurve(0.85f, 3.6f, 0.10f, 0.08f, 3.0f),
-            3 to DifficultyCurve(0.65f, 4.5f, 0.12f, 0.10f, 2.5f),
-            4 to DifficultyCurve(0.48f, 5.6f, 0.15f, 0.12f, 2.0f),
-            5 to DifficultyCurve(0.35f, 7.0f, 0.18f, 0.15f, 1.5f)
+            1 to DifficultyCurve(1.60f, 2.6f, 0.04f, 0.04f, 6.0f),
+            2 to DifficultyCurve(0.90f, 3.6f, 0.07f, 0.06f, 4.5f),
+            3 to DifficultyCurve(0.35f, 6.2f, 0.10f, 0.09f, 3.0f),
+            4 to DifficultyCurve(0.14f, 8.8f, 0.14f, 0.12f, 2.2f),
+            5 to DifficultyCurve(0.03f, 12.0f, 0.18f, 0.15f, 1.5f)
         )
 
         fun curveFor(difficulty: Int): DifficultyCurve =

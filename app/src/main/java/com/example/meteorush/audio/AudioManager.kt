@@ -45,7 +45,7 @@ class AudioManager(
         loadCue(dir, Cue.CLICK, 660.0, 880.0, 0.06, 0.45, addHarmonic = false, addNoise = false)
         loadCue(dir, Cue.IGNITION, 330.0, 620.0, 0.19, 0.72, addHarmonic = true, addNoise = true)
         loadCue(dir, Cue.AIR_DOCK, 523.25, 1046.5, 0.24, 0.75, addHarmonic = true, addNoise = false)
-        loadCue(dir, Cue.LAUNCH, 480.0, 1180.0, 0.11, 0.48, addHarmonic = false, addNoise = true)
+        loadExplosionCue(dir, Cue.LAUNCH, "launch_boom_v2.wav", 0.28, 0.78)
         loadCue(dir, Cue.SCREEN_CLEAR, 523.25, 1567.98, 0.45, 0.80, addHarmonic = true, addNoise = false)
         loadCue(dir, Cue.DANGER_SAVED, 587.33, 880.0, 0.18, 0.65, addHarmonic = true, addNoise = false)
         loadCue(dir, Cue.STAGE_CLEAR, 440.0, 1318.5, 0.42, 0.80, addHarmonic = true, addNoise = false)
@@ -77,6 +77,20 @@ class AudioManager(
         soundIds[cue] = soundPool.load(file.absolutePath, 1)
     }
 
+    private fun loadExplosionCue(
+        dir: File,
+        cue: Cue,
+        filename: String,
+        durationSec: Double,
+        volume: Double
+    ) {
+        val file = File(dir, filename)
+        if (!file.exists()) {
+            SoundWaveGenerator.writeExplosionWav(file, durationSec = durationSec, volume = volume)
+        }
+        soundIds[cue] = soundPool.load(file.absolutePath, 1)
+    }
+
     fun playClick() = play(Cue.CLICK, volume = 0.55f, rate = 1.0f)
 
     fun handleGameEvent(event: GameEvent) {
@@ -95,8 +109,8 @@ class AudioManager(
                 val now = System.currentTimeMillis()
                 if (now - lastLaunchPlayMs >= 55L) {
                     lastLaunchPlayMs = now
-                    val rate = (1.0f + (event.comboLaunched.coerceAtMost(20) * 0.025f)).coerceAtMost(1.6f)
-                    play(Cue.LAUNCH, volume = 0.45f, rate = rate)
+                    val rate = (0.95f + (event.comboLaunched.coerceAtMost(12) * 0.025f)).coerceAtMost(1.35f)
+                    play(Cue.LAUNCH, volume = 0.78f, rate = rate)
                 }
             }
 
