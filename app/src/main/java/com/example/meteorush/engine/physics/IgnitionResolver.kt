@@ -13,6 +13,7 @@ import com.example.meteorush.engine.rules.MatchGroup
 import com.example.meteorush.engine.rules.ScoreEngine
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sqrt
 
 class IgnitionResolver {
     private var nextStackId: Long = 1L
@@ -69,7 +70,7 @@ class IgnitionResolver {
                     0f
                 } else {
                     val basePower = if (ignitionCount <= 1) 1.5f else 1.0f
-                    basePower * chainMult * bottomBonus * sizeBonus * massFactor
+                    basePower * chainMult * bottomBonus * sizeBonus * massFactor * ZERO_FIRST_IGNITION_THRUST_SCALE
                 }
             }
 
@@ -78,14 +79,58 @@ class IgnitionResolver {
             }
 
             PhysicsMode.FIXED_DURATION_RISE -> {
-                val basePower = selectDirectionPower(planet, isHorizontal, isVertical)
-                (basePower * chainMult * bottomBonus * sizeBonus * massFactor * 0.45f)
-                    .coerceAtLeast(1.5f)
+                val rawPower = selectDirectionPower(planet, isHorizontal, isVertical)
+                if (rawPower <= 0.0001f) {
+                    0f
+                } else {
+                    // 基准量 + 上下浮动：保证 3 秒持续上升时首燃不过半，连消可破空
+                    val baseSpeed = (FIXED_DURATION_BASE_SPEED +
+                        (rawPower - FIXED_DURATION_BASE_POWER_RATING) * FIXED_DURATION_FLUCTUATION_STEP)
+                        .coerceAtLeast(FIXED_DURATION_MIN_SPEED)
+                    val speed = baseSpeed * chainMult * bottomBonus * sizeBonus * massFactor
+                    if (ignitionCount <= 1 && planet.fixedRiseSeconds > 0f) {
+                        val maxRiseCells = planet.gridHeight * MAX_FIRST_IGNITION_RISE_RATIO * sizeBonus
+                        speed.coerceAtMost(maxRiseCells / planet.fixedRiseSeconds)
+                    } else {
+                        speed
+                    }
+                }
             }
 
             PhysicsMode.STANDARD -> {
-                val basePower = selectDirectionPower(planet, isHorizontal, isVertical)
-                basePower * chainMult * bottomBonus * sizeBonus * massFactor
+                val rawPower = selectDirectionPower(planet, isHorizontal, isVertical)
+                if (rawPower <= 0.0001f) {
+                    0f
+                } else if (rawPower >= INFINITE_POWER_THRESHOLD) {
+                    // 保留零层星 / 裂谷星等“纵向无限推力（∞）”的星球核心特色
+                    rawPower * chainMult * bottomBonus * sizeBonus * massFactor * INFINITE_POWER_SCALE
+                } else {
+                    // 基准量 + 上下浮动：以标准星为基准，随星球方向推力与特性上下浮动
+                    val directionalBase = (BASE_THRUST_VELOCITY +
+                        (rawPower - BASE_POWER_RATING) * POWER_FLUCTUATION_STEP)
+                        .coerceAtLeast(MIN_POSITIVE_THRUST_VELOCITY)
+                    val rawVelocity = directionalBase * chainMult * bottomBonus * sizeBonus * massFactor
+                    // 保底上升：当升力在重力的一定比例范围以上时，保底上升 6 格（避免升力略小于重力时几乎抬不动）
+                    val flooredVelocity = if (planet.gravity > 0f &&
+                        rawVelocity >= planet.gravity * MIN_GUARANTEED_RISE_LIFT_RATIO
+                    ) {
+                        val guaranteedVelocity = sqrt(2f * planet.gravity * GUARANTEED_MIN_RISE_CELLS)
+                        max(rawVelocity, guaranteedVelocity)
+                    } else {
+                        rawVelocity
+                    }
+                    // 首燃高度上限约束：常规三格点火不越过屏幕一半（4/5 消按 sizeBonus 适度放宽）
+                    if (ignitionCount <= 1 && planet.gravity > 0f) {
+                        val maxFirstRiseCells = max(
+                            planet.gridHeight * MAX_FIRST_IGNITION_RISE_RATIO * sizeBonus,
+                            GUARANTEED_MIN_RISE_CELLS
+                        )
+                        val capVelocity = sqrt(2f * planet.gravity * maxFirstRiseCells)
+                        min(flooredVelocity, capVelocity)
+                    } else {
+                        flooredVelocity
+                    }
+                }
             }
         }
     }
@@ -466,5 +511,24 @@ class IgnitionResolver {
     companion object {
         const val MASSIVE_STACK_THRESHOLD = 40
         const val STEP_JUMP_WINDOW_SEC = 0.5f
+
+        // 升力基准量 + 上下浮动参数（以标准重力星为基准）
+        const val BASE_POWER_RATING = 6.0f
+        const val BASE_THRUST_VELOCITY = 7.2f
+        const val POWER_FLUCTUATION_STEP = 0.80f
+        const val MIN_POSITIVE_THRUST_VELOCITY = 1.5f
+        const val MAX_FIRST_IGNITION_RISE_RATIO = 0.50f
+        // 升力 < 重力 但在 [MIN_GUARANTEED_RISE_LIFT_RATIO * gravity, gravity) 范围内时，保底上升 6 格
+        const val MIN_GUARANTEED_RISE_LIFT_RATIO = 0.50f
+        const val GUARANTEED_MIN_RISE_CELLS = 6.0f
+
+        // 特殊机制星球参数
+        const val INFINITE_POWER_THRESHOLD = 20.0f
+        const val INFINITE_POWER_SCALE = 2.0f
+        const val ZERO_FIRST_IGNITION_THRUST_SCALE = 2.4f
+        const val FIXED_DURATION_BASE_POWER_RATING = 4.5f
+        const val FIXED_DURATION_BASE_SPEED = 1.45f
+        const val FIXED_DURATION_FLUCTUATION_STEP = 0.25f
+        const val FIXED_DURATION_MIN_SPEED = 0.8f
     }
 }

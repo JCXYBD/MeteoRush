@@ -38,7 +38,10 @@ class MainActivity : AppCompatActivity(), AppHost {
         }
 
         planetRepository = PlanetRepository.fromAssets(this)
-        saveRepository = SaveRepository.fromContext(this)
+        saveRepository = SaveRepository.fromContext(
+            context = this,
+            allEnabledPlanetIds = planetRepository.getEnabledPlanets().map { it.id }.toSet()
+        )
         audioManager = AudioManager(this, saveRepository)
         hapticManager = HapticManager(this, saveRepository)
         val analyticsFile = File(filesDir, "analytics/meteorush_events.jsonl")

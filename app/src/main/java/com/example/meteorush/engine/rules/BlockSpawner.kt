@@ -130,7 +130,7 @@ class BlockSpawner(
                 type = pickRandomElement(state.planet),
                 col = col,
                 y = state.planet.gridHeight.toFloat(),
-                vy = -fallSpeed,
+                vy = -fallSpeed * INITIAL_FALL_SPEED_RATIO,
                 state = BlockState.FALLING
             )
             state.fallingBlocks.add(block)
@@ -154,6 +154,7 @@ class BlockSpawner(
     companion object {
         const val MIN_SPAWN_INTERVAL_SEC = 0.12f
         const val MAX_FALL_SPEED_CELLS_PER_SEC = 14.0f
+        const val INITIAL_FALL_SPEED_RATIO = 0.25f
 
         private val CURVES = mapOf(
             1 to DifficultyCurve(1.10f, 2.8f, 0.08f, 0.06f, 3.5f),

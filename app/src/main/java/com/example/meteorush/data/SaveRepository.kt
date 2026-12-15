@@ -96,11 +96,16 @@ class SaveRepository(
         private const val KEY_SOUND_ENABLED = "sound_enabled"
         private const val KEY_HAPTIC_ENABLED = "haptic_enabled"
 
+        const val DEV_UNLOCK_ALL_PLANETS = true
         val DEFAULT_STARTER_IDS = setOf("geolyte", "firim", "oleana", "anasaze", "grannest")
 
-        fun fromContext(context: Context): SaveRepository {
+        fun fromContext(
+            context: Context,
+            allEnabledPlanetIds: Set<String> = DEFAULT_STARTER_IDS
+        ): SaveRepository {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            return SaveRepository(SharedPrefsKeyValueStore(prefs))
+            val starters = if (DEV_UNLOCK_ALL_PLANETS) allEnabledPlanetIds else DEFAULT_STARTER_IDS
+            return SaveRepository(SharedPrefsKeyValueStore(prefs), defaultStarterIds = starters)
         }
     }
 }

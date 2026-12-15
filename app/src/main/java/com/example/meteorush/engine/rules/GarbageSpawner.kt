@@ -110,7 +110,7 @@ class GarbageSpawner(
                 type = MeteoType.BURNT,
                 col = col,
                 y = baseSpawnY + staggerIndex * 1.15f,
-                vy = -fallSpeed,
+                vy = -fallSpeed * INITIAL_GARBAGE_SPEED_RATIO,
                 state = BlockState.FALLING,
                 isGarbageOrigin = true
             )
@@ -141,6 +141,7 @@ class GarbageSpawner(
 
     companion object {
         private const val GARBAGE_FALL_SPEED_MULT = 1.15f
+        private const val INITIAL_GARBAGE_SPEED_RATIO = 0.35f
 
         private val PROFILES = mapOf(
             2 to GarbageProfile(18f, 24f, 3, 5, 2.5f),
